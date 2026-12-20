@@ -67,8 +67,8 @@ README.md           public project page (written in step 7)
 | # | Step | Status |
 |---|---|---|
 | 1 | Project setup: repo, folders, venv, requirements, .gitignore, secrets | ✅ packages installed on 3.14 (imports OK) |
-| 2 | Backend split: `config`, `tools`, `rag`, `graph` | 🔄 `config.py` ✅ `tools.py` ✅ `rag.py` ✅ (PDF + TXT/MD, `ingest_file`, `SUPPORTED_TYPES`) · **next: `graph.py`** (one file per reply; user skips "how to check", verify quietly) |
-| 3 | `app.py`: chat, streaming, tool status, file upload | ⏳ |
+| 2 | Backend split: `config`, `tools`, `rag`, `graph` | ✅ all 4 files (user skips "how to check"; verify quietly) |
+| 3 | `app.py`: chat, streaming, tool status, file upload | 🔄 3a ✅ (history from `get_state`, no `message_history`) 3b ✅ · **next: 3c file upload** (`chat_input(accept_file=True, file_type=SUPPORTED_TYPES)` → `ingest_file`) |
 | 4 | Name + access key screen, username metadata, `get_user_threads`, titles | ⏳ |
 | 5 | Limits: messages per session, file size / PDF pages | ⏳ |
 | 6 | Error handling polish | ⏳ |

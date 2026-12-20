@@ -18,8 +18,8 @@ One section per build step. Read it before an interview.
 | # | Step | What I learned |
 |---|---|---|
 | 1 | Project setup | venv per project, pinned requirements, `.gitignore`, secrets outside code |
-| 2 | Backend split | 🔄 `config.py` (settings + `st.secrets`), `tools.py` (Tavily), `rag.py` (PDF/TXT/MD + per-chat search) done |
-| 3 | Streamlit app | ⏳ |
+| 2 | Backend split | ✅ `config` (settings + `st.secrets`), `tools` (Tavily), `rag` (PDF/TXT/MD, per-chat search), `graph` (agent loop + SQLite + user threads) |
+| 3 | Streamlit app | 🔄 3a chat + streaming, 3b tool status done |
 | 4 | Users + threads | ⏳ |
 | 5 | Limits | ⏳ |
 | 6 | Error handling | ⏳ |
@@ -145,4 +145,81 @@ The practice project had everything in one `backend_rag.py`. Here it is split in
 > TXT/Markdown was one small loader. Every chunk carries a `thread_id`, and the search tool reads that id from LangGraph's
 > config, not from the LLM, so documents are isolated per conversation."
 
-<!-- Next: 2d. agent/graph.py -->
+### 2d. `agent/graph.py`: the agent loop + memory
+
+**What I did**
+- `llm.bind_tools([web_search, search_uploaded_document])`.
+- `ChatState` with `messages: Annotated[list[BaseMessage], add_messages]`.
+- `chat_node`: system prompt (built on every call) + history → Gemini. Retries up to 3 times on `MALFORMED_FUNCTION_CALL`.
+- Graph: `START → chat_node`, `tools_condition` → `tools` or END, `tools → chat_node`.
+- `SqliteSaver` on `chatbot.db` (`check_same_thread=False`).
+- `get_user_threads(username)`: `checkpointer.list(None, filter={"username": ...})`, with repeats removed by `dict.fromkeys`.
+
+**Why**
+| Thing | Why |
+|---|---|
+| `bind_tools` | the model can *ask* for a tool; `ToolNode` actually runs it |
+| `add_messages` reducer | appends new messages instead of replacing the history |
+| System prompt not saved in state | I can change the prompt later and old chats use the new one |
+| Date built on every call | a cloud server runs for days; a date built at import goes stale (changed from practice) |
+| Loop `tools → chat_node` | the model reads the tool result, and can call another tool before answering |
+| `tools_condition` | ready-made router: `tool_calls` → "tools", otherwise END |
+| `SqliteSaver` | state saved per `thread_id` after each step, so chats survive reloads |
+| Username in checkpoint metadata | list a user's chats with a filter, no extra table |
+| `dict.fromkeys` instead of `set` | removes repeats **and keeps the order** (newest chat first) |
+
+**Interview talking point**
+> "The agent is a LangGraph loop: the chat node calls Gemini with tools bound, a conditional edge routes to a ToolNode
+> when the model asks for a tool, then back to the model. State is checkpointed per thread in SQLite, and each run is
+> tagged with the username in checkpoint metadata, so listing a user's chats is just a metadata filter."
+
+---
+
+## Step 3 – Streamlit app (`app.py`)
+
+### 3a. Basic chat + streaming
+
+**What I did**
+- `thread_id` made once with `uuid4()` and kept in `st.session_state`.
+- History drawn from `chatbot.get_state(config)` (no `message_history` copy like in practice).
+- Only `HumanMessage` and `AIMessage` **with text** are shown (tool-call requests and `ToolMessage`s are skipped).
+- Answer streamed with `chatbot.stream(..., stream_mode="messages")` → generator → `st.write_stream`.
+
+**Why**
+| Thing | Why |
+|---|---|
+| Streamlit reruns the whole script on each click | only `session_state` survives, so the thread id lives there |
+| History from the checkpointer | one source of truth (the DB); nothing to keep in sync; loading old chats becomes easy |
+| Filter `langgraph_node == "chat_node"` | raw tool output never appears in the chat |
+| `st.markdown` instead of `st.text` | the model's bold / lists / links display properly |
+| `message.text` | Gemini `content` can be a list of parts; `.text` is always plain text |
+| No `st.rerun()` after answering | the next run reads the answer back from the DB |
+
+**Interview talking point**
+> "Streamlit re-runs the script on every interaction, so I keep only the thread id in session state and read the history
+> from the LangGraph checkpointer: one source of truth. Answers stream token by token, filtered by node so tool output
+> never leaks into the chat."
+
+### 3b. Tool status labels
+
+**What I did**
+- `TOOL_LABELS` dict: tool name → friendly words ("🔎 the web", "📄 your files").
+- In `stream_answer`, read `chunk.tool_call_chunks`; the first piece of a tool call has the `name`.
+- `st.status("Searching ...")` created only when a tool is used; after the loop → `state="complete"` with "✅ Searched ...".
+
+**Why**
+| Thing | Why |
+|---|---|
+| Watch `tool_call_chunks` | the tool name arrives **before** the tool runs, so the label shows right away |
+| Skip pieces without `name` | later pieces only carry bits of the arguments |
+| `used` list | the same tool twice is shown only once; both tools → "files and the web" |
+| Status box made lazily (`None` first) | normal questions show no box at all |
+| Plain local variables in the generator | a generator keeps its variables between `yield`s (simpler than the dict in practice) |
+| `.get(name, f"🛠️ {name}")` | a new tool without a label still works |
+
+**Interview talking point**
+> "While streaming I watch `tool_call_chunks`. The tool name arrives before the tool runs, so the UI shows
+> 'Searching the web…' immediately and marks it complete when the stream ends. The user sees the agent's decision, and
+> the app never looks frozen."
+
+<!-- Next: 3c. file upload -->
