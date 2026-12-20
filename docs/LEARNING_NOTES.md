@@ -23,8 +23,8 @@ One section per build step. Read it before an interview.
 | 4 | Users + threads | ✅ access key + name, username metadata, sidebar chats with titles |
 | 5 | Limits | ✅ max file size 5 MB · ⏭️ message cap, PDF pages skipped |
 | 6 | Error handling | ✅ friendly messages for the user, full errors in the logs |
-| 7 | README | ⏳ |
-| 8 | Deploy | ⏳ |
+| 7 | README | ✅ live link, diagram, design decisions, limitations (video later) |
+| 8 | Deploy | ✅ https://agentic-chatbot-vishnu.streamlit.app/ |
 
 ---
 
@@ -360,4 +360,38 @@ The practice project had everything in one `backend_rag.py`. Here it is split in
 
 ## Step 7 – README
 
-<!-- Next: 7. README -->
+- Written after the deploy, so it starts with the live link.
+- Sections: features, how it works (diagram), tech stack, design decisions, run locally, project structure,
+  limitations, next steps.
+- The demo video comes later: drag the `.mp4` (< 10 MB) into README.md in GitHub's web editor and keep the
+  `user-attachments` link on its own line. The video is not committed to the repo.
+
+**Why**
+| Thing | Why |
+|---|---|
+| Live link at the top | recruiters can try it in one click |
+| Design decisions table | shows *why*, not just *what*: the interview questions start there |
+| Honest limitations | shows I know the trade-offs (wiped storage, name ≠ auth) |
+
+---
+
+## Step 8 – Deploy (Streamlit Community Cloud)
+
+**What I did**
+- Checked first: everything committed + pushed, no `secrets.toml` / `venv` / databases in the repo.
+- share.streamlit.io → Create app → repo, `main`, `app.py`, URL `agentic-chatbot-vishnu`.
+- Advanced settings: Python version + pasted the 3 secrets (same TOML as local).
+- Live: https://agentic-chatbot-vishnu.streamlit.app/
+
+**Why / gotchas**
+| Thing | Why |
+|---|---|
+| Cloud deploys **what's on GitHub** | anything not pushed isn't in the live app; every push to `main` redeploys |
+| Secrets in the app settings | `st.secrets` reads them the same way as `secrets.toml`, no code change |
+| Python version is fixed after deploy | to change it: delete the app and deploy again |
+| Disk can be wiped on restart / sleep | `chatbot.db` and `chroma_db/` disappear; accepted for a demo |
+
+**Interview talking point**
+> "It's deployed on Streamlit Community Cloud straight from GitHub; every push to main redeploys. Secrets live in the
+> platform's settings, so the same code runs locally and in the cloud. The free tier's disk isn't persistent, so for
+> production I'd move chats to Postgres and documents to pgvector."

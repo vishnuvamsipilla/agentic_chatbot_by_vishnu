@@ -13,6 +13,14 @@ import streamlit as st
 for key_name in ("GOOGLE_API_KEY", "TAVILY_API_KEY"):
     os.environ[key_name] = st.secrets[key_name]
 
+if "LANGSMITH_API_KEY" in st.secrets:
+    os.environ["LANGSMITH_TRACING"] = "true"
+    os.environ["LANGSMITH_API_KEY"] = st.secrets["LANGSMITH_API_KEY"]
+    os.environ["LANGSMITH_PROJECT"] = st.secrets.get(
+        "LANGSMITH_PROJECT", "agentic-chatbot"
+    )
+
+
 # shared password for the app (checked in app.py, step 4)
 APP_ACCESS_KEY = st.secrets["APP_ACCESS_KEY"]
 

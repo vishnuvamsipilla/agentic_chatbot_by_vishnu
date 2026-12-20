@@ -9,6 +9,7 @@ everything learned in the practice project, as one clean, deployable app.
   `tasks/CHATBOT_RECALL.md`, `LEARNING_ROADMAP.md`). Main sources: `tasks/backend_rag.py`, `tasks/app_rag.py`.
 - Course reference (concepts only, outdated APIs): `../Complete-Agentic-AI-Course-main/LangGraph-Code/Agentic-Chatbot-using-LangGraph/`
 - GitHub: `vishnuvamsipilla/agentic_chatbot_by_vishnu` (public)
+- Live app: https://agentic-chatbot-vishnu.streamlit.app/
 
 **Goals:** simple, clean code that the user can **explain line by line** in an interview. No extra complexity.
 Production upgrades (FastAPI + frontend, Postgres, guardrails, real login) come **later**, from
@@ -58,7 +59,7 @@ agent/tools.py      web search tool (Tavily)
 agent/rag.py        file ingest: PDF/TXT/MD (thread_id metadata) + search_uploaded_document tool
 agent/graph.py      state, chat_node (retry on MALFORMED_FUNCTION_CALL), graph, SqliteSaver, get_user_threads
 docs/LEARNING_NOTES.md   user's recall notes: what was used, why, what was learned, interview points
-README.md           public project page (written in step 7)
+README.md           public project page (live link, diagram, decisions, limitations; demo video to add)
 .streamlit/secrets.toml  local secrets (gitignored)
 ```
 
@@ -72,5 +73,5 @@ README.md           public project page (written in step 7)
 | 4 | Name + access key screen, username metadata, `get_user_threads`, titles | ✅ 4a login, 4b username metadata + sidebar chats (callbacks) + titles + new chat + log out |
 | 5 | Limits: messages per session, file size / PDF pages | ✅ file size (5 MB) · ⏭️ message cap + PDF pages skipped (user's decision) |
 | 6 | Error handling polish | ✅ `friendly_error`, `logger.exception`, status box `state="error"` |
-| 7 | README (demo video, diagram, design decisions, limitations) | ⏳ after deploy (video later, recorded on the live app). User records a ≤60 s demo video (< 10 MB mp4), uploads it by drag-drop in GitHub's README editor → `user-attachments` URL on its own line. Not committed to the repo |
-| 8 | Deploy to Streamlit Community Cloud | ⏳ **next** (doing it before step 7: the README needs the live URL). Check the Python version on Cloud first |
+| 7 | README (demo video, diagram, design decisions, limitations) | ✅ written (2026-12-20). Video later: user uploads a < 10 MB mp4 by drag-drop in GitHub's README editor → `user-attachments` link at the `<!-- Demo video -->` comment. Not committed to the repo |
+| 8 | Deploy to Streamlit Community Cloud | ✅ live: https://agentic-chatbot-vishnu.streamlit.app/ (2026-12-20) |
