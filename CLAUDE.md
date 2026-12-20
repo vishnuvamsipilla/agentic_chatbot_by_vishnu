@@ -35,7 +35,7 @@ Don't write the project code into files unless the user asks.
 | Threads per user | `checkpointer.list(None, filter={"username": name})`, dedupe with a dict (newest first). **No extra table** |
 | Chat titles | First user message (`get_state(...).values["messages"][0].text[:30]`), nothing stored |
 | Reload | `session_state` is wiped on reload; the user enters the name again → threads come back from `chatbot.db`. Optional: `st.query_params` for `?user=` |
-| Cost / quota limits | Max messages per session + PDF size / page limits |
+| Cost / quota limits | Access key + **max file size 5 MB** (`MAX_FILE_SIZE_MB`, `st.chat_input(max_upload_size=...)`). Message cap + PDF page limit **skipped for now** (user's decision, 2026-12-20) |
 | Secrets | Local: `.streamlit/secrets.toml` (gitignored). Cloud: app Secrets settings. Read with `st.secrets` |
 | Packaging | **No** `pip install -e .`. `app.py` sits next to `agent/`, so `from agent.x import ...` works |
 
@@ -67,10 +67,10 @@ README.md           public project page (written in step 7)
 | # | Step | Status |
 |---|---|---|
 | 1 | Project setup: repo, folders, venv, requirements, .gitignore, secrets | ✅ packages installed on 3.14 (imports OK) |
-| 2 | Backend split: `config`, `tools`, `rag`, `graph` | ✅ all 4 files (user skips "how to check"; verify quietly) |
-| 3 | `app.py`: chat, streaming, tool status, file upload | 🔄 3a ✅ (history from `get_state`, no `message_history`) 3b ✅ · **next: 3c file upload** (`chat_input(accept_file=True, file_type=SUPPORTED_TYPES)` → `ingest_file`) |
-| 4 | Name + access key screen, username metadata, `get_user_threads`, titles | ⏳ |
-| 5 | Limits: messages per session, file size / PDF pages | ⏳ |
-| 6 | Error handling polish | ⏳ |
-| 7 | README (screenshot, diagram, design decisions, limitations) | ⏳ |
+| 2 | Backend split: `config`, `tools`, `rag`, `graph` | ✅ all 4 files (user: no "how to check" and no test runs by me) |
+| 3 | `app.py`: chat, streaming, tool status, file upload | ✅ 3a chat + streaming (history from `get_state`), 3b tool status, 3c file upload (`accept_file="multiple"`) |
+| 4 | Name + access key screen, username metadata, `get_user_threads`, titles | ✅ 4a login, 4b username metadata + sidebar chats (callbacks) + titles + new chat + log out |
+| 5 | Limits: messages per session, file size / PDF pages | ✅ file size (5 MB) · ⏭️ message cap + PDF pages skipped (user's decision) |
+| 6 | Error handling polish | ✅ `friendly_error`, `logger.exception`, status box `state="error"` |
+| 7 | README (demo video, diagram, design decisions, limitations) | ⏳ **next**: user records a ≤60 s demo video (< 10 MB mp4), uploads it by drag-drop in GitHub's README editor → `user-attachments` URL on its own line. Not committed to the repo |
 | 8 | Deploy to Streamlit Community Cloud | ⏳ |

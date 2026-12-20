@@ -33,3 +33,4 @@ WEB_MAX_RESULTS = 3  # fewer results = smaller prompt = fewer tokens
 CHUNK_SIZE = 1000  # characters per chunk
 CHUNK_OVERLAP = 50  # characters shared between neighbour chunks
 SEARCH_K = 4  # how many chunks to give the model per search
+MAX_FILE_SIZE_MB = 5  # bigger uploads are rejected (protects time + embedding quota)

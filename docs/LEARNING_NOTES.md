@@ -19,10 +19,10 @@ One section per build step. Read it before an interview.
 |---|---|---|
 | 1 | Project setup | venv per project, pinned requirements, `.gitignore`, secrets outside code |
 | 2 | Backend split | ✅ `config` (settings + `st.secrets`), `tools` (Tavily), `rag` (PDF/TXT/MD, per-chat search), `graph` (agent loop + SQLite + user threads) |
-| 3 | Streamlit app | 🔄 3a chat + streaming, 3b tool status done |
-| 4 | Users + threads | ⏳ |
-| 5 | Limits | ⏳ |
-| 6 | Error handling | ⏳ |
+| 3 | Streamlit app | ✅ chat + streaming, tool status, file upload (PDF/TXT/MD) |
+| 4 | Users + threads | ✅ access key + name, username metadata, sidebar chats with titles |
+| 5 | Limits | ✅ max file size 5 MB · ⏭️ message cap, PDF pages skipped |
+| 6 | Error handling | ✅ friendly messages for the user, full errors in the logs |
 | 7 | README | ⏳ |
 | 8 | Deploy | ⏳ |
 
@@ -222,4 +222,142 @@ The practice project had everything in one `backend_rag.py`. Here it is split in
 > 'Searching the web…' immediately and marks it complete when the stream ends. The user sees the agent's decision, and
 > the app never looks frozen."
 
-<!-- Next: 3c. file upload -->
+### 3c. File upload in the chat box
+
+**What I did**
+- `st.chat_input(accept_file="multiple", file_type=SUPPORTED_TYPES)` returns `.text` + `.files`.
+- Each file → `ingest_file(uploaded.getvalue(), name, thread_id)` inside `st.spinner`, then `st.toast` with the chunk count.
+- Errors → `st.error(...)`, so the app keeps running.
+- Sidebar caption: files in this chat, from `get_thread_files` (Chroma).
+
+**Why**
+| Thing | Why |
+|---|---|
+| Files ingested **before** the question | the agent can search the file on the same turn ("summarize it") |
+| `file_type=SUPPORTED_TYPES` | UI and backend use one list, so they can't disagree |
+| `getvalue()` bytes | nothing is written to disk; `rag.py` reads the bytes directly |
+| `try / except` + `st.error` | a scanned PDF or network error doesn't crash the app |
+| File list from Chroma | still correct after a reload |
+
+**Interview talking point**
+> "Uploads go through the same chat input as messages. Files are ingested before the question is sent, so the agent can
+> retrieve from them on the first turn, and the allowed types come from the backend's `SUPPORTED_TYPES`."
+
+---
+
+## Step 4 – Users + threads
+
+### 4a. Access key + name screen
+
+**What I did**
+- `login_screen()`: `st.form` with name + access key (`type="password"`).
+- Key checked with `hmac.compare_digest(key.encode(), APP_ACCESS_KEY.encode())`.
+- Name saved as `name.strip().lower()` in `session_state["username"]`, then `st.rerun()`.
+- `if "username" not in st.session_state: login_screen(); st.stop()`.
+
+**Why**
+| Thing | Why |
+|---|---|
+| Shared access key | public URL + my API quota: strangers can't use it up |
+| `hmac.compare_digest` | same time for right and wrong keys → no timing attack (`==` stops at the first wrong character) |
+| `st.form` | inputs are sent together on the button click, not a rerun per field |
+| Key checked before name | errors tell a stranger nothing except "wrong key" |
+| `strip().lower()` | "Ravi " and "ravi" are the same user (the name filters "my chats") |
+| `st.stop()` | a guard: no chat, no LLM call below it without a login |
+| Name = identification, not authentication | simple for a demo; real login is a later roadmap item |
+
+**Interview talking point**
+> "One shared access key from secrets, compared with `hmac.compare_digest` to avoid timing attacks, and `st.stop()`
+> blocks everything below it, so no LLM call happens without the key. The name only groups a user's chats; real auth
+> would come in a production version."
+
+### 4b. My chats in the sidebar
+
+**What I did**
+- `config["metadata"] = {"username": ...}` → saved with every checkpoint.
+- Sidebar: 👤 name, ➕ New chat, Log out, files in this chat, **My chats** from `get_user_threads(username)`.
+- Titles from the first `HumanMessage` (`get_chat_title`, 30 characters), nothing stored.
+- Buttons use `on_click` callbacks (`start_new_chat`, `open_chat` with `args=(thread_id,)`, `log_out`).
+- The open chat is highlighted with `type="primary"`.
+
+**Why**
+| Thing | Why |
+|---|---|
+| Username in checkpoint metadata | "my chats" = a metadata filter; no users table |
+| Titles from saved state | nothing extra to store or keep in sync |
+| `on_click` callbacks | run before the rerun → one rerun instead of two (`if st.button: ...; st.rerun()` in practice) |
+| `key=thread_id` | two chats can have the same title; keys must be unique |
+| `st.session_state.clear()` | log out → the login screen shows again |
+| `width="stretch"` | replaces `use_container_width=True` in Streamlit 1.68 |
+
+**Gotchas**
+- A new chat shows in the list after the 2nd message: the sidebar is drawn before the 1st answer is saved.
+- `get_chat_title` uses `load_messages`, so the sidebar code must come after that function.
+
+**Interview talking point**
+> "Each run carries the username in LangGraph's checkpoint metadata, so listing a user's chats is a metadata filter on
+> the checkpointer, with no extra table. Titles come from the first message, and the sidebar uses button callbacks, so
+> switching chats needs one rerun."
+
+---
+
+## Step 5 – Limits
+
+### Max file size (built)
+
+**What I did**
+- `MAX_FILE_SIZE_MB = 5` in `config.py`.
+- `st.chat_input(..., max_upload_size=MAX_FILE_SIZE_MB)`, with the limit shown in the placeholder text.
+
+**Why**
+| Thing | Why |
+|---|---|
+| File size limit | a big file = thousands of chunks = many embedding calls + a slow upload |
+| Built-in `max_upload_size` | Streamlit rejects the file in the browser; it never reaches my code |
+| Limit in the placeholder | the user knows it before trying |
+| Setting in `config.py` | change it in one place |
+
+**Gotcha:** the limit is per file; several 5 MB files at once are still allowed (fine for a demo).
+
+### Not built (skipped for now)
+- Per-session message cap in `st.session_state` (only a speed bump: logging out or reloading resets it).
+- Max PDF pages.
+- A strict quota would need server-side counting per user (production upgrade).
+
+**Interview talking point**
+> "The demo is behind a shared access key, and uploads are capped at 5 MB per file with `st.chat_input`'s
+> `max_upload_size`, so oversized files never reach the backend. Next I'd add a message cap, and for production a
+> server-side quota per user."
+
+---
+
+## Step 6 – Error handling
+
+**What I did**
+- `logger = logging.getLogger(__name__)`; full errors logged with `logger.exception(...)`.
+- `friendly_error(error)`: looks for "429" / "resource_exhausted" / "quota" → quota message, "timeout" / "503" → busy message, otherwise a generic one.
+- `stream_answer`: `try` around the stream; on error the status box → `state="error"`, then `raise`.
+- App: `try / except` around `st.write_stream(...)` → log + `st.error(friendly_error(e))`.
+- Uploads: our own `ValueError` shown as is; any other error is logged and shown as the friendly version.
+
+**Why**
+| Thing | Why |
+|---|---|
+| No traceback for the user | looks broken in a demo and can reveal internal details |
+| `logger.exception` | message + full traceback in the terminal / Streamlit Cloud logs (timestamps, levels; better than `print`) |
+| Match error **text** | Gemini, Tavily and httpx raise different classes; text works for all. Weakness: depends on the wording, so there's a generic fallback |
+| Generator marks status red, then `raise` | only it knows the status box; the caller shows the message, so each part does one job |
+| `max_retries=4` on the model | short hiccups are already retried; this step handles what's still failing |
+
+**Gotcha:** after a failed answer, the question is saved in `chatbot.db` without a reply. The user can just ask again.
+
+**Interview talking point**
+> "Errors are handled at the UI boundary. The user gets a short, specific message, the full traceback goes to the logs
+> with `logger.exception`, and the streaming generator marks the tool status as failed and re-raises. Short failures
+> are already retried by `max_retries` on the model."
+
+---
+
+## Step 7 – README
+
+<!-- Next: 7. README -->
