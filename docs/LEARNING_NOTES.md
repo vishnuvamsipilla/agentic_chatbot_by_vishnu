@@ -18,7 +18,7 @@ One section per build step. Read it before an interview.
 | # | Step | What I learned |
 |---|---|---|
 | 1 | Project setup | venv per project, pinned requirements, `.gitignore`, secrets outside code |
-| 2 | Backend split | 🔄 `config.py` done: one settings module, keys from `st.secrets` |
+| 2 | Backend split | 🔄 `config.py` (settings + `st.secrets`), `tools.py` (Tavily), `rag.py` (PDF/TXT/MD + per-chat search) done |
 | 3 | Streamlit app | ⏳ |
 | 4 | Users + threads | ⏳ |
 | 5 | Limits | ⏳ |
@@ -97,4 +97,52 @@ The practice project had everything in one `backend_rag.py`. Here it is split in
 > "All configuration lives in one module. Secrets come from `st.secrets`, so the same code runs locally with a
 > gitignored `secrets.toml` and in the cloud with the platform's secret manager. Keys never get into the code or git."
 
-<!-- Next: 2b. agent/tools.py -->
+### 2b. `agent/tools.py`: web search tool
+
+**What I did**
+- `web_search = TavilySearch(max_results=WEB_MAX_RESULTS, topic="general")`.
+
+**Why**
+| Thing | Why |
+|---|---|
+| Separate tools file | adding a tool later touches only this file; `graph.py` just gets the list |
+| Ready-made `TavilySearch` | already has a name (`tavily_search`), description and argument schema. The LLM reads them to decide when to call it |
+| `max_results=3` | each result goes into the prompt: fewer = cheaper + faster |
+| Import from `agent.config` first | importing config puts `TAVILY_API_KEY` into `os.environ` before Tavily is created |
+
+**Interview talking point**
+> "Tools live in their own module. The LLM decides when to call a tool from its name, description and schema.
+> I cap web results at 3 to keep the prompt small."
+
+### 2c. `agent/rag.py`: file upload (PDF, TXT, MD) + search tool
+
+**What I did**
+- Setup once on import: Gemini `embeddings`, a `Chroma` store saved in `chroma_db/`, and a `RecursiveCharacterTextSplitter`.
+- Loaders: `load_pdf` (one Document per page, with `page`), `load_text` (whole file, no `page`), and `load_file`, which picks one by extension.
+- `ingest_file`: load → split → tag each chunk with `thread_id` → delete an old copy of the same file → embed + save.
+- `search_uploaded_document` tool: top `SEARCH_K` chunks, **filtered by this chat's `thread_id`**, with `[file, page N]` sources.
+- Added `.txt` / `.md` support (not in the practice project). `SUPPORTED_TYPES` is shared with the upload box in `app.py`.
+
+**Why**
+| Thing | Why |
+|---|---|
+| RAG instead of sending the whole file | a big file every message = too many tokens; fetch only the matching chunks |
+| `thread_id` in chunk metadata + filter | one shared collection, but each chat only sees its own files |
+| `config: RunnableConfig` in the tool | LangGraph fills it in; the model only sends `query`, so it can't search another chat's files |
+| `chunk_overlap` | a sentence cut at a chunk border is still whole in one chunk |
+| Delete before add | uploading the same file twice doesn't give duplicate results |
+| One `load_file` router | only *loading* depends on file type; split/tag/embed/search stay the same |
+| `decode("utf-8-sig", errors="replace")` | drops the Windows BOM mark; odd bytes become `�` instead of crashing |
+| No `page` key for text files | Chroma metadata can't hold `None`, so I leave the key out and use `.get("page")` |
+
+**Gotchas**
+- Scanned PDFs are images, so they have no text. `ingest_file` raises a clear `ValueError` that the app shows.
+- I renamed `ingest_pdf` → `ingest_file` because it handles all types now.
+- Importing `rag.py` creates the `chroma_db/` folder (gitignored).
+
+**Interview talking point**
+> "Ingestion is a pipeline: load → split → tag → embed → store. Only the load step depends on file type, so adding
+> TXT/Markdown was one small loader. Every chunk carries a `thread_id`, and the search tool reads that id from LangGraph's
+> config, not from the LLM, so documents are isolated per conversation."
+
+<!-- Next: 2d. agent/graph.py -->

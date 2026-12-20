@@ -52,10 +52,10 @@ chromadb 1.5, langchain-text-splitters 1.2, pypdf 7.4.
 ## Layout
 
 ```
-app.py              Streamlit UI: access key + name screen, sidebar threads, chat, streaming, PDF upload
+app.py              Streamlit UI: access key + name screen, sidebar threads, chat, streaming, file upload (PDF/TXT/MD)
 agent/config.py     settings + reads keys from st.secrets
 agent/tools.py      web search tool (Tavily)
-agent/rag.py        PDF ingest (thread_id metadata) + search_uploaded_document tool
+agent/rag.py        file ingest: PDF/TXT/MD (thread_id metadata) + search_uploaded_document tool
 agent/graph.py      state, chat_node (retry on MALFORMED_FUNCTION_CALL), graph, SqliteSaver, get_user_threads
 docs/LEARNING_NOTES.md   user's recall notes: what was used, why, what was learned, interview points
 README.md           public project page (written in step 7)
@@ -67,10 +67,10 @@ README.md           public project page (written in step 7)
 | # | Step | Status |
 |---|---|---|
 | 1 | Project setup: repo, folders, venv, requirements, .gitignore, secrets | ✅ packages installed on 3.14 (imports OK) |
-| 2 | Backend split: `config`, `tools`, `rag`, `graph` | 🔄 `config.py` ✅ · **next: `tools.py`**, then `rag.py`, `graph.py` (one file per reply) |
-| 3 | `app.py`: chat, streaming, tool status, PDF upload | ⏳ |
+| 2 | Backend split: `config`, `tools`, `rag`, `graph` | 🔄 `config.py` ✅ `tools.py` ✅ `rag.py` ✅ (PDF + TXT/MD, `ingest_file`, `SUPPORTED_TYPES`) · **next: `graph.py`** (one file per reply; user skips "how to check", verify quietly) |
+| 3 | `app.py`: chat, streaming, tool status, file upload | ⏳ |
 | 4 | Name + access key screen, username metadata, `get_user_threads`, titles | ⏳ |
-| 5 | Limits: messages per session, PDF size / pages | ⏳ |
+| 5 | Limits: messages per session, file size / PDF pages | ⏳ |
 | 6 | Error handling polish | ⏳ |
 | 7 | README (screenshot, diagram, design decisions, limitations) | ⏳ |
 | 8 | Deploy to Streamlit Community Cloud | ⏳ |
