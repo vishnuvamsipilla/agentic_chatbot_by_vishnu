@@ -1,0 +1,14 @@
+# secrets: never upload
+.env
+.streamlit/secrets.toml
+
+# local data (created when the app runs)
+chatbot.db
+chatbot.db-*
+chroma_db/
+
+# python / editor
+venv/
+__pycache__/
+*.pyc
+.vscode/
