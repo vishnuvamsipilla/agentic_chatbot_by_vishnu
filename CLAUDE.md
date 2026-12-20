@@ -72,5 +72,5 @@ README.md           public project page (written in step 7)
 | 4 | Name + access key screen, username metadata, `get_user_threads`, titles | ✅ 4a login, 4b username metadata + sidebar chats (callbacks) + titles + new chat + log out |
 | 5 | Limits: messages per session, file size / PDF pages | ✅ file size (5 MB) · ⏭️ message cap + PDF pages skipped (user's decision) |
 | 6 | Error handling polish | ✅ `friendly_error`, `logger.exception`, status box `state="error"` |
-| 7 | README (demo video, diagram, design decisions, limitations) | ⏳ **next**: user records a ≤60 s demo video (< 10 MB mp4), uploads it by drag-drop in GitHub's README editor → `user-attachments` URL on its own line. Not committed to the repo |
-| 8 | Deploy to Streamlit Community Cloud | ⏳ |
+| 7 | README (demo video, diagram, design decisions, limitations) | ⏳ after deploy (video later, recorded on the live app). User records a ≤60 s demo video (< 10 MB mp4), uploads it by drag-drop in GitHub's README editor → `user-attachments` URL on its own line. Not committed to the repo |
+| 8 | Deploy to Streamlit Community Cloud | ⏳ **next** (doing it before step 7: the README needs the live URL). Check the Python version on Cloud first |
